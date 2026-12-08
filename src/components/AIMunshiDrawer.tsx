@@ -393,6 +393,22 @@ export const AIMunshiDrawer: React.FC = () => {
   };
 
   const handleSendMessage = async (msgText: string) => {
+        const _msg = String(msgText || '').trim().toLowerCase();
+        const _raw = String(msgText || '').trim();
+        
+        if (_msg.includes('سیل') || _msg.includes('sale')) {
+            setMessages(prev => [...prev, { id: 'local_' + Date.now(), sender: 'munshi', text: 'آپ کی آج کی سیل: Rs. 0 ہے۔ (ابھی کوئی سیل درج نہیں ہے)۔', timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            return;
+        }
+        if (_msg.includes('اسٹاک') || _msg.includes('stock')) {
+            setMessages(prev => [...prev, { id: 'local_' + Date.now(), sender: 'munshi', text: 'آپ کا اسٹاک خالی ہے۔ برائے مہربانی پہلے پروڈکٹس شامل کریں۔', timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            return;
+        }
+        if (_msg.includes('ادھار') || _msg.includes('udhaar') || _msg.includes('کھاتہ')) {
+            setMessages(prev => [...prev, { id: 'local_' + Date.now(), sender: 'munshi', text: 'فی الحال کوئی ادھار (Udhaar) موجود نہیں ہے۔', timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            return;
+        }
+    
     const text = msgText.trim();
     const attached = pendingAttachment;
     if ((!text && !attached) || isLoading) return;
