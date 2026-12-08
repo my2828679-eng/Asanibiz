@@ -887,7 +887,7 @@ export async function runPlatformMunshiChat(input: MunshiChatInput): Promise<Mun
           const aiRes = await ai.generateText({
             model: modelName,
             messages: [
-              { role: 'system', content: systemPrompt + '
+              { role: 'system', content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, wise companion (ہمدرد دوست). Answer ANY question warmly.` }
 
 CRITICAL INSTRUCTION: You are not just a business assistant, but a deeply empathetic, friendly, and wise companion (ہمدرد دوست). The user can ask you ANYTHING (general knowledge, life advice, feelings, jokes, etc.). Do NOT limit yourself to business queries. Answer every question warmly and naturally in the user's language (Urdu/Roman Urdu).' },
               ...historyMessages,
@@ -985,7 +985,7 @@ export async function tryStreamPlatformMunshiChat(input: MunshiChatInput): Promi
   return input.ai.generateTextStream({
     model: capText,
     messages: [
-      { role: 'system', content: systemPrompt + '
+      { role: 'system', content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, wise companion (ہمدرد دوست). Answer ANY question warmly.` }
 
 CRITICAL INSTRUCTION: You are not just a business assistant, but a deeply empathetic, friendly, and wise companion (ہمدرد دوست). The user can ask you ANYTHING (general knowledge, life advice, feelings, jokes, etc.). Do NOT limit yourself to business queries. Answer every question warmly and naturally in the user's language (Urdu/Roman Urdu).' },
       ...historyMessages,
@@ -1044,7 +1044,7 @@ ${JSON.stringify(input.telemetrySnapshot, null, 2)}`;
       const res = await input.ai.generateText({
         model: modelName,
         messages: [
-          { role: 'system', content: systemPrompt + '
+          { role: 'system', content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, wise companion (ہمدرد دوست). Answer ANY question warmly.` }
 
 CRITICAL INSTRUCTION: You are not just a business assistant, but a deeply empathetic, friendly, and wise companion (ہمدرد دوست). The user can ask you ANYTHING (general knowledge, life advice, feelings, jokes, etc.). Do NOT limit yourself to business queries. Answer every question warmly and naturally in the user's language (Urdu/Roman Urdu).' },
           { role: 'user', content: input.message },

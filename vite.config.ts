@@ -9,8 +9,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      VitePWA({ disable: true, workbox: { mode: 'development' },
-        registerType: 'autoUpdate',
+      VitePWA({ disable: true, registerType: 'autoUpdate',
         manifest: false, // We supply our own public/manifest.json
         includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'apple-touch-icon.png', 'icon.svg', 'asanibiz-vip-lion-logo.jpg'],
         workbox: {
