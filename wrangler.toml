@@ -1,0 +1,42 @@
+name = "asanibiz"
+main = "src/worker/index.ts"
+compatibility_date = "2026-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "production"
+APP_NAME = "AsaniBiz"
+WORKERS_AI_TEXT_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+WORKERS_AI_TEXT_FALLBACK_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast"
+WORKERS_AI_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
+WORKERS_AI_VISION_FALLBACK_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct"
+ADMIN_EMAIL = "admin@asanibiz.pk"
+
+# Required Secrets (configure with `wrangler secret put <NAME>` before production deploy):
+# - AUTH_SESSION_SECRET
+# - ADMIN_ACCESS_KEY
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Cloudflare D1 Database Binding (replace database_id after running `wrangler d1 create asanibiz-db`)
+[[d1_databases]]
+binding = "DB"
+database_name = "asanibiz-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Cloudflare R2 Object Storage Binding for original bills, receipts, PDFs, logos & backups
+[[r2_buckets]]
+binding = "DOCUMENTS_BUCKET"
+bucket_name = "asanibiz-documents"
+preview_bucket_name = "asanibiz-documents-preview"
+
+# Cloudflare Workers AI Binding (env.AI — no external API keys needed in production)
+[ai]
+binding = "AI"
+
+[triggers]
+crons = ["0 * * * *"]
