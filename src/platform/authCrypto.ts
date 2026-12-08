@@ -28,16 +28,19 @@ const SESSION_COOKIE_NAME = 'asanibiz_session';
 const ADMIN_COOKIE_NAME = 'asanibiz_admin_session';
 
 // Process-wide dev/preview ephemeral secret if AUTH_SESSION_SECRET env is omitted
-const EPHEMERAL_DEV_SECRET = (() => {
-  const bytes = new Uint8Array(32);
-  globalThis.crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-})();
+let _ephemeralSecret: string | null = null;
+function getEphemeralSecret() {
+    const bytes = new Uint8Array(32);
+    globalThis.crypto.getRandomValues(bytes);
+    _ephemeralSecret = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return _ephemeralSecret;
+}
 
 export function resolveSessionSecret(envSecret?: string): string {
   const cleaned = typeof envSecret === 'string' ? envSecret.trim() : '';
   if (cleaned.length >= 16) return cleaned;
-  return EPHEMERAL_DEV_SECRET;
+  return getEphemeralSecret();
 }
 
 function bytesToBase64Url(bytes: Uint8Array): string {

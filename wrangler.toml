@@ -29,7 +29,6 @@ database_id = "6e5721ef-c96a-4b50-8fa4-6be8ae14f564"
 migrations_dir = "migrations"
 
 # Cloudflare R2 Object Storage Binding for original bills, receipts, PDFs, logos & backups
-preview_bucket_name = "asanibiz-documents-preview"
 
 # Cloudflare Workers AI Binding (env.AI — no external API keys needed in production)
 [ai]
