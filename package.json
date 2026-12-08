@@ -13,7 +13,8 @@
     "db:audit": "tsx scripts/d1-migrate-tool.ts audit",
     "db:backup": "tsx scripts/d1-migrate-tool.ts backup",
     "db:export-d1": "tsx scripts/d1-migrate-tool.ts export-d1",
-    "db:verify-migrations": "tsx scripts/d1-migrate-tool.ts verify-mig"
+    "db:verify-migrations": "tsx scripts/d1-migrate-tool.ts verify-mig",
+    "deploy": "npx wrangler d1 migrations apply asanibiz-db --remote && npx wrangler deploy"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.14",
