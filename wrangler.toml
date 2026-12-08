@@ -25,7 +25,7 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "asanibiz-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "6e5721ef-c96a-4b50-8fa4-6be8ae14f564"
 migrations_dir = "migrations"
 
 # Cloudflare R2 Object Storage Binding for original bills, receipts, PDFs, logos & backups
