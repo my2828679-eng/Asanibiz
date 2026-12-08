@@ -255,7 +255,7 @@ async function requireExpressBusinessOwnerAuth(req: express.Request, bodyOverrid
     return Array.isArray(val) ? val[0] : (val as string | undefined);
   }, AUTH_COOKIE_NAMES.BUSINESS);
   const claims = await verifyBusinessRequestAccess(runtimeCtx.db, { token, requestedBusinessId, secret: getExpressSessionSecret() });
-  if (claims.role !== 'owner') throw new HttpStatusError('Only the shop owner can approve AI Munshi actions.', 403);
+  if (claims.role !== 'owner') throw new Error('Only the shop owner can approve AI Munshi actions.', 403);
   return claims.businessId;
 }
 
