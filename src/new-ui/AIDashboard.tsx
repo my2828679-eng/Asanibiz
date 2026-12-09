@@ -46,63 +46,35 @@ export default function AIDashboard() {
     setInput('');
     setIsLoading(true);
     
-    // Normalize text for easier matching
+    // Normalize text
     const msg = text.toLowerCase().replace(/[?.,]/g, '').trim();
 
     try {
-      // 0. GREETINGS
-      if (msg.match(/\b(hi|hello|salam|اسلام|سلام|kaise ho|کیسے ہو|حال)\b/i)) {
+      // 0. GREETINGS & CASUAL CHAT
+      if (msg.match(/\b(hi|hello|salam|اسلام|سلام|hal|حال|kaise|کیسے|kya haal|کیا حال)\b/i)) {
         setTimeout(() => {
-          addMessage('assistant', 'وعلیکم السلام جناب! میں بالکل ٹھیک ہوں۔ آپ بتائیں، کاروبار کی کیا مدد کرنی ہے؟');
+          addMessage('assistant', 'وعلیکم السلام جناب! میں بالکل ٹھیک ہوں، اللہ کا شکر ہے۔ آپ سنائیں، کاروبار کی کیا مدد کرنی ہے؟');
           setIsLoading(false);
         }, 500);
         return;
       }
 
-      // 1. PDF / REPORT GENERATION (Triggers on PDF, Report, Hisab, Print, Do)
-      if (msg.match(/\b(pdf|report|رپورٹ|hisab|حساب|print|پرنٹ|nikalo|نکالو|do|دو)\b/i) && !msg.includes('udhar') && !msg.includes('stock')) {
-        addMessage('assistant', 'جناب، مکمل رپورٹ تیار کر رہا ہوں...');
-        let totalUdhaar = 0, totalSales = 0, totalExpense = 0;
-        try {
-          const cRes = await fetch('/api/customers'); const cData = await cRes.json();
-          (Array.isArray(cData)?cData:cData.customers||[]).forEach((c:any) => { let bal = c.currentBalance || c.current_balance_paisa/100 || c.balance || 0; if (bal > 0) totalUdhaar += Number(bal); });
-          const sRes = await fetch('/api/sales'); const sData = await sRes.json();
-          (Array.isArray(sData)?sData:sData.sales||[]).forEach((s:any) => { totalSales += Number(s.totalAmountPkr || s.totalAmount || 0); });
-          const eRes = await fetch('/api/expenses'); const eData = await eRes.json();
-          (Array.isArray(eData)?eData:eData.expenses||[]).forEach((e:any) => { totalExpense += Number(e.amountPkr || e.amount || 0); });
-        } catch(e) {}
-        const profit = totalSales - totalExpense;
-        const reportText = `📊 **کاروباری رپورٹ**\n\n📅 تاریخ: ${new Date().toLocaleDateString()}\n⏰ وقت: ${new Date().toLocaleTimeString()}\n\n💸 **کل سیلز:** Rs. ${totalSales.toLocaleString()}\n📕 **کل ادھار:** Rs. ${totalUdhaar.toLocaleString()}\n🧾 **کل اخراجات:** Rs. ${totalExpense.toLocaleString()}\n💰 **خالص منافع:** Rs. ${profit.toLocaleString()}\n\n(آپ نیچے دیے گئے بٹن سے اس رپورٹ کو PDF میں محفوظ کر سکتے ہیں)`;
-        addMessage('assistant', reportText, true);
+      // 1. TOTAL SALES CHECK (Aaj ki sel kitni hay)
+      if (msg.match(/(sale|sel|sales|سیل|بیچ)/i) && msg.match(/(kitn|کتنی|کل|total|aaj|آج|batao|بتاؤ)/i)) {
+        addMessage('assistant', 'جناب، کل سیلز کا حساب لگا رہا ہوں...');
+        const sRes = await fetch('/api/sales'); const sData = await sRes.json();
+        let totalSales = 0;
+        (Array.isArray(sData)?sData:sData.sales||[]).forEach((s:any) => { totalSales += Number(s.totalAmountPkr || s.totalAmount || 0); });
+        addMessage('assistant', `جناب، آپ کی **کل سیلز Rs. ${totalSales.toLocaleString()}** ہے۔`);
         setIsLoading(false); return;
       }
 
-      // 2. SPECIFIC CUSTOMER UDHAAR CHECK (e.g., Ali ka udhar kitna hay)
-      const nameMatch = text.match(/([a-zA-Z\u0600-\u06FF]+)\s*(?:ka|ki|kay|کا|کی|کے)\s*(?:udhar|udhaar|ادھار|khata|کھاتہ)/i);
-      if (nameMatch && (msg.includes('kitn') || msg.includes('کتنا') || msg.includes('huwa') || msg.includes('ہوا') || msg.includes('check') || msg.includes('چیک'))) {
-        const searchName = nameMatch[1].trim();
-        addMessage('assistant', `جناب، ${searchName} کا کھاتہ چیک کر رہا ہوں...`);
-        const cRes = await fetch('/api/customers');
-        const cData = await cRes.json();
-        const customers = Array.isArray(cData) ? cData : (cData.customers || []);
-        const customer = customers.find((c:any) => (c.name||'').toLowerCase().includes(searchName.toLowerCase()));
-        if (customer) {
-           let bal = customer.currentBalance || customer.current_balance_paisa / 100 || customer.balance || 0;
-           addMessage('assistant', `جناب، **${customer.name}** کا کل ادھار **Rs. ${Number(bal).toLocaleString()}** ہے۔`);
-        } else {
-           addMessage('assistant', `جناب، "${searchName}" نام کا کوئی کسٹمر نہیں ملا۔`);
-        }
-        setIsLoading(false); return;
-      }
-
-      // 3. TOTAL UDHAAR CHECK (Aaj ka udhar kitna hay)
-      if ((msg.includes('udhar') || msg.includes('udhaar') || msg.includes('ادھار') || msg.includes('khata') || msg.includes('کھاتہ')) && (msg.includes('kitn') || msg.includes('کتنا') || msg.includes('total') || msg.includes('کل') || msg.includes('aaj') || msg.includes('آج'))) {
+      // 2. TOTAL UDHAAR CHECK (Aaj ka udhar kitna hay)
+      if (msg.match(/(udhar|udhaar|ادھار|khata|کھاتہ)/i) && msg.match(/(kitn|کتنا|کل|total|aaj|آج|batao|بتاؤ|nekalo|نکالو)/i) && !msg.includes('ko') && !msg.includes('کو')) {
         addMessage('assistant', 'جناب، کل ادھار کا حساب لگا رہا ہوں...');
-        const cRes = await fetch('/api/customers');
-        const cData = await cRes.json();
-        const customers = Array.isArray(cData) ? cData : (cData.customers || []);
+        const cRes = await fetch('/api/customers'); const cData = await cRes.json();
         let totalUdhaar = 0;
-        customers.forEach((c:any) => {
+        (Array.isArray(cData)?cData:cData.customers||[]).forEach((c:any) => {
            let bal = c.currentBalance || c.current_balance_paisa / 100 || c.balance || 0;
            if (bal > 0) totalUdhaar += Number(bal);
         });
@@ -110,13 +82,34 @@ export default function AIDashboard() {
         setIsLoading(false); return;
       }
 
-      // 4. ADD UDHAAR (Ali ko 500 udhaar likho)
+      // 3. SPECIFIC CUSTOMER UDHAAR (Ali ka khata kitna hay)
+      if (msg.match(/(udhar|udhaar|ادھار|khata|کھاتہ)/i) && msg.match(/(ka|ki|kay|کا|کی|کے)/i)) {
+        // Extract name by removing garbage words
+        let rawName = text.replace(/(udhar|udhaar|ادھار|khata|کھاتہ|kitna|kitni|hay|hy|hai|ka|ki|kay|کا|کی|کے|check|karo|batao|nekalo|دیکھو|بتاؤ|نکالو|aaj|آج|بھائی|bhai|aray|ارے|janab|جناب)/gi, '').trim();
+        
+        if (rawName.length > 1 && !rawName.match(/^(aaj|کل|total)$/i)) {
+          addMessage('assistant', `جناب، ${rawName} کا کھاتہ چیک کر رہا ہوں...`);
+          const cRes = await fetch('/api/customers'); const cData = await cRes.json();
+          const customer = (Array.isArray(cData)?cData:cData.customers||[]).find((c:any) => (c.name||'').toLowerCase().includes(rawName.toLowerCase()));
+          if (customer) {
+             let bal = customer.currentBalance || customer.current_balance_paisa / 100 || customer.balance || 0;
+             addMessage('assistant', `جناب، **${customer.name}** کا کل ادھار **Rs. ${Number(Math.abs(bal)).toLocaleString()}** ہے۔`);
+          } else {
+             addMessage('assistant', `جناب، "${rawName}" نام کا کوئی کسٹمر نہیں ملا۔`);
+          }
+          setIsLoading(false); return;
+        }
+      }
+
+      // 4. ADD UDHAAR (Aray bhai ali ko 250 udhar de diya)
       const udhaarMatch = text.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
       if (udhaarMatch) {
-        let cName = udhaarMatch[1].replace(/ko|کو/g, '').trim();
+        // Clean name by removing "Aray bhai", "Janab" etc.
+        let cName = udhaarMatch[1].replace(/(aray|bhai|janab|ارے|بھائی|جناب|ko|کو)/gi, '').trim();
+        if (!cName) cName = "Unknown";
         let amt = parseInt(udhaarMatch[2]);
-        addMessage('assistant', `جناب، ${cName} کا ${amt} روپے ادھار محفوظ کر رہا ہوں...`);
         
+        addMessage('assistant', `جناب، ${cName} کا ${amt} روپے ادھار محفوظ کر رہا ہوں...`);
         const cRes = await fetch('/api/customers'); const cData = await cRes.json();
         let customer = (Array.isArray(cData)?cData:cData.customers||[]).find((c:any) => (c.name||'').toLowerCase() === cName.toLowerCase());
         if (!customer) {
@@ -130,23 +123,30 @@ export default function AIDashboard() {
         setIsLoading(false); return;
       }
 
-      // 5. STOCK CHECK (Stock may kia para huwa hay / Stock dekho)
-      if ((msg.includes('stock') || msg.includes('stok') || msg.includes('اسٹاک') || msg.includes('سٹاک')) && !msg.includes('add') && !msg.includes('شامل')) {
+      // 5. STOCK CHECK (Stock may kia para hay)
+      if (msg.match(/(stock|stok|اسٹاک|سٹاک)/i) && msg.match(/(kia|کیا|kya|kitna|کتنا|para|پڑا|dekho|دیکھو|hay|ہے)/i)) {
         addMessage('assistant', 'جناب، اسٹاک چیک کر رہا ہوں...');
         const res = await fetch('/api/products'); const data = await res.json();
         const products = Array.isArray(data) ? data : (data.products || []);
-        if (products.length === 0) addMessage('assistant', 'جناب، آپ کے پاس ابھی کوئی پروڈکٹ موجود ہی نہیں ہے۔ برائے مہربانی پہلے پروڈکٹس شامل کریں۔');
-        else {
-          let list = products.map((p:any) => `- ${p.name}: ${p.stock} عدد`).join('\n');
+        
+        // Filter out the garbage product "stok may" created earlier
+        const validProducts = products.filter((p:any) => !(p.name||'').toLowerCase().includes('stok may'));
+
+        if (validProducts.length === 0) {
+          addMessage('assistant', 'جناب، آپ کے پاس ابھی کوئی پروڈکٹ موجود ہی نہیں ہے۔ برائے مہربانی پہلے پروڈکٹس شامل کریں۔');
+        } else {
+          let list = validProducts.map((p:any) => {
+             const qty = p.stock !== undefined ? p.stock : (p.quantity || p.stock_quantity || 0);
+             return `- ${p.name}: ${qty} عدد`;
+          }).join('\n');
           addMessage('assistant', `جناب، اسٹاک میں یہ اشیاء موجود ہیں:\n\n${list}`);
         }
         setIsLoading(false); return;
       }
 
-      // 6. ADD STOCK (10 chini add karo stock mein)
-      if ((msg.includes('add') || msg.includes('شامل')) && (msg.includes('stock') || msg.includes('stok') || msg.includes('اسٹاک') || msg.includes('سٹاک'))) {
-        // Extract first number and the following word
-        const addMatch = text.match(/(\d+)\s*(?:kg|pcs|bori)?\s*([a-zA-Z\u0600-\u06FF]+)/i);
+      // 6. ADD STOCK (10 chini add karo)
+      if (msg.match(/(add|شامل)/i) && msg.match(/(stock|stok|اسٹاک|سٹاک)/i)) {
+        const addMatch = text.match(/(\d+)\s*([a-zA-Z\u0600-\u06FF]+)/i);
         if (addMatch) {
           let qty = parseInt(addMatch[1]);
           let name = addMatch[2].trim();
@@ -160,8 +160,8 @@ export default function AIDashboard() {
         setIsLoading(false); return;
       }
 
-      // 7. SALE (2 chini ki sale karo)
-      if (msg.includes('sale') || msg.includes('sell') || msg.includes('بیچ') || msg.includes('bech')) {
+      // 7. SALE ACTION (2 chini ki sale karo)
+      if (msg.match(/(sale|sell|بیچ|bech)/i)) {
         const saleMatch = text.match(/(\d+)\s*(?:kg|pcs|عدد)?\s*([a-zA-Z\u0600-\u06FF\s]+)\s*(?:ki|ka)?\s*(?:sale|sell|bech|بیچ)/i);
         if (saleMatch) {
           let qty = parseInt(saleMatch[1]); let pName = saleMatch[2].replace(/ki|ka|بیچ|sale|sell/g, '').trim();
@@ -172,7 +172,7 @@ export default function AIDashboard() {
           else {
              const price = prod.salePricePkr || prod.sale_price || prod.price || 0;
              const sRes = await fetch('/api/sales', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ items:[{ productId: prod.id, quantity: qty, price: price }], totalAmountPkr: price * qty, paymentMethod: 'Cash' }) });
-             if (sRes.ok) addMessage('assistant', `✅ کامیابی! ${qty} ${prod.name} کی سیل ہو گئی۔ (کل رقم: Rs. ${price * qty})`);
+             if (sRes.ok) addMessage('assistant', `✅ کامیابی! ${qty} ${prod.name} کی سیل ہو گئی۔`);
              else throw new Error("Sale API error");
           }
         } else {
@@ -182,7 +182,7 @@ export default function AIDashboard() {
       }
 
       // 8. EXPENSE (200 ka kharcha likho)
-      if (msg.includes('kharcha') || msg.includes('kharch') || msg.includes('خرچ') || msg.includes('اخراجات')) {
+      if (msg.match(/(kharcha|kharch|خرچ|اخراجات)/i)) {
         const expMatch = text.match(/(\d+)/);
         const amt = expMatch ? parseInt(expMatch[1]) : 0;
         if (amt > 0) {
@@ -196,7 +196,25 @@ export default function AIDashboard() {
         setIsLoading(false); return;
       }
 
-      // FALLBACK
+      // 9. PDF REPORT (Pdf banakay do)
+      if (msg.match(/(pdf|report|رپورٹ|hisab|حساب|print|پرنٹ|banakay|do)/i)) {
+        addMessage('assistant', 'جناب، مکمل رپورٹ تیار کر رہا ہوں...');
+        let totalUdhaar = 0, totalSales = 0, totalExpense = 0;
+        try {
+          const cRes = await fetch('/api/customers'); const cData = await cRes.json();
+          (Array.isArray(cData)?cData:cData.customers||[]).forEach((c:any) => { let bal = c.currentBalance || c.current_balance_paisa/100 || 0; if (bal > 0) totalUdhaar += Number(bal); });
+          const sRes = await fetch('/api/sales'); const sData = await sRes.json();
+          (Array.isArray(sData)?sData:sData.sales||[]).forEach((s:any) => { totalSales += Number(s.totalAmountPkr || s.totalAmount || 0); });
+          const eRes = await fetch('/api/expenses'); const eData = await eRes.json();
+          (Array.isArray(eData)?eData:eData.expenses||[]).forEach((e:any) => { totalExpense += Number(e.amountPkr || e.amount || 0); });
+        } catch(e) {}
+        const profit = totalSales - totalExpense;
+        const reportText = `📊 **کاروباری رپورٹ**\n\n📅 تاریخ: ${new Date().toLocaleDateString()}\n⏰ وقت: ${new Date().toLocaleTimeString()}\n\n💸 **کل سیلز:** Rs. ${totalSales.toLocaleString()}\n📕 **کل ادھار:** Rs. ${totalUdhaar.toLocaleString()}\n🧾 **کل اخراجات:** Rs. ${totalExpense.toLocaleString()}\n💰 **خالص منافع:** Rs. ${profit.toLocaleString()}`;
+        addMessage('assistant', reportText, true);
+        setIsLoading(false); return;
+      }
+
+      // FALLBACK (Smart & Friendly)
       setTimeout(() => {
         addMessage('assistant', `جناب، میں نے سمجھنے کی کوشش کی لیکن ڈیٹا نہیں ملا۔ آپ یہ کمانڈز استعمال کر سکتے ہیں:\n1. "Ali ko 500 udhaar likho"\n2. "Aaj ka udhar kitna hay"\n3. "Ali ka udhar kitna hay"\n4. "Stock may kia para hay"\n5. "10 chini add karo"\n6. "PDF banao"`);
         setIsLoading(false);
