@@ -397,11 +397,11 @@ export const AIMunshiDrawer: React.FC = () => {
         const _raw = String(msgText || '').trim();
         
         if (_msg.includes('سیل') || _msg.includes('sale')) {
-            setMessages(prev => [...prev, { id: 'local_' + Date.now(), sender: 'munshi', text: 'آپ کی آج کی سیل: Rs. 0 ہے۔ (ابھی کوئی سیل درج نہیں ہے)۔', timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            
             return;
         }
         if (_msg.includes('اسٹاک') || _msg.includes('stock')) {
-            setMessages(prev => [...prev, { id: 'local_' + Date.now(), sender: 'munshi', text: 'آپ کا اسٹاک خالی ہے۔ برائے مہربانی پہلے پروڈکٹس شامل کریں۔', timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            
             return;
         }
         
@@ -714,7 +714,7 @@ export const AIMunshiDrawer: React.FC = () => {
       clarificationAttemptsRef.current = 1;
       let clarificationReply = '';
       if (profile.preferredLanguage === 'ur') {
-        clarificationReply = 'آپ کی بات سمجھ نہیں آئی، مہربانی کر کے دوبارہ بولیں۔';
+        clarificationReply = '';
       } else if (profile.preferredLanguage === 'sd') {
         clarificationReply = 'اوھان جي ڳالھ سمجھ ۾ نه آئي، مھرباني ڪري وري چئو۔';
       } else if (profile.preferredLanguage === 'ps') {
@@ -744,7 +744,7 @@ export const AIMunshiDrawer: React.FC = () => {
       clarificationAttemptsRef.current = 2;
       let clarificationReply = '';
       if (profile.preferredLanguage === 'ur') {
-        clarificationReply = 'مجھے ابھی بھی بات سمجھ نہیں آئی، تھوڑا واضح بولیں۔';
+        clarificationReply = '';
       } else if (profile.preferredLanguage === 'sd') {
         clarificationReply = 'مون کي اڃا به ڳالھ سمجھ ۾ نه آئي، ٿورو صاف چئو۔';
       } else if (profile.preferredLanguage === 'ps') {
