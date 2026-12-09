@@ -394,44 +394,58 @@ export const AIMunshiDrawer: React.FC = () => {
 
   const handleSendMessage = async (msgText: string) => {
 
-        // === AI ACTION AGENT: UDHAAR INTERCEPTOR ===
-        if (typeof msgText === 'string') {
-            const udhaarMatch = msgText.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
-            if (udhaarMatch) {
-                const cName = udhaarMatch[1].trim();
-                const amt = parseInt(udhaarMatch[2]);
-                setMessages(prev => [...prev, { id: 'sys_' + Date.now(), sender: 'munshi', text: `جناب، ${cName} کا ${amt} روپے ادھار ڈیٹا بیس میں محفوظ کر رہا ہوں...`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
-                
-                fetch('/api/financial/customer-payment', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ customerName: cName, amountPkr: amt, paymentMethod: 'Credit', notes: 'Added via AI Munshi' })
-                }).then(async res => {
-                    if (res.ok) {
-                        setMessages(prev => [...prev, { id: 'res_' + Date.now(), sender: 'munshi', text: `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
-                    } else {
-                        const err = await res.json();
-                        setMessages(prev => [...prev, { id: 'err_' + Date.now(), sender: 'munshi', text: `⚠️ معذرت، ادھار محفوظ نہیں ہو سکا۔ وجہ: ${err.error || 'API Error'}`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
-                    }
-                }).catch(e => {
-                    setMessages(prev => [...prev, { id: 'err_' + Date.now(), sender: 'munshi', text: `⚠️ نیٹ ورک ایرر۔`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
-                });
-                return;
-            }
+        const _t = String(msgText || '').trim();
+        
+        // 1. UDHAAR LOGIC
+        const udhaarMatch = _t.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
+        if (udhaarMatch) {
+            const name = udhaarMatch[1].trim();
+            const amt = parseInt(udhaarMatch[2]);
+            setMessages(prev => [...prev, { id: 'm1', sender: 'munshi', text: `جناب، ${name} کا ${amt} روپے ادھار ڈیٹا بیس میں محفوظ کر رہا ہوں...`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            fetch('/api/financial/customer-payment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ customerName: name, amountPkr: amt, paymentMethod: 'Credit', notes: 'Added via AI Munshi' })
+            }).then(async r => {
+                if (r.ok) {
+                    setMessages(prev => [...prev, { id: 'm2', sender: 'munshi', text: `✅ کامیابی! ${name} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+                } else {
+                    const e = await r.json();
+                    setMessages(prev => [...prev, { id: 'm3', sender: 'munshi', text: `⚠️ معذرت، ادھار محفوظ نہیں ہو سکا۔ ${e.error || ''}`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+                }
+            }).catch(e => {
+                setMessages(prev => [...prev, { id: 'm4', sender: 'munshi', text: `⚠️ نیٹ ورک ایرر۔`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            });
+            return;
         }
-        // ============================================
+
+        // 2. EXPENSE LOGIC
+        const expenseMatch = _t.match(/(\d+)\s*(?:ka|ki|ke)?\s*(?:kharcha|kharch|خرچ|اخراجات)/i);
+        if (expenseMatch) {
+            const amt = parseInt(expenseMatch[1]);
+            setMessages(prev => [...prev, { id: 'm1', sender: 'munshi', text: `جناب، ${amt} روپے کا خرچہ محفوظ کر رہا ہوں...`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            fetch('/api/expenses', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ amountPkr: amt, category: 'General', notes: 'Added via AI Munshi' })
+            }).then(async r => {
+                if (r.ok) {
+                    setMessages(prev => [...prev, { id: 'm2', sender: 'munshi', text: `✅ کامیابی! ${amt} روپے کا خرچہ محفوظ ہو گیا۔`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+                } else {
+                    setMessages(prev => [...prev, { id: 'm3', sender: 'munshi', text: `⚠️ معذرت، خرچہ محفوظ نہیں ہو سکا۔`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+                }
+            }).catch(e => {});
+            return;
+        }
+        
+
+        
         
         const _msg = String(msgText || '').trim().toLowerCase();
         const _raw = String(msgText || '').trim();
         
-        if (_msg.includes('سیل') || _msg.includes('sale')) {
-            
-            return;
-        }
-        if (_msg.includes('اسٹاک') || _msg.includes('stock')) {
-            
-            return;
-        }
+        
+        
         
     
     const text = msgText.trim();
