@@ -887,7 +887,7 @@ export async function runPlatformMunshiChat(input: MunshiChatInput): Promise<Mun
           const aiRes = await ai.generateText({
             model: modelName,
             messages: [
-        content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, and wise companion (ہمدرد دوست). Answer ANY question warmly and naturally in the user's language (Urdu/Roman Urdu).`
+            { role: 'system', content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, and wise companion (ہمدرد دوست). Answer ANY question warmly and naturally in the user's language (Urdu/Roman Urdu).` },
 
               ...historyMessages,
               { role: 'user', content: input.message },
@@ -984,7 +984,7 @@ export async function tryStreamPlatformMunshiChat(input: MunshiChatInput): Promi
   return input.ai.generateTextStream({
     model: capText,
     messages: [
-        content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, and wise companion (ہمدرد دوست). Answer ANY question warmly and naturally in the user's language (Urdu/Roman Urdu).`
+            { role: 'system', content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, and wise companion (ہمدرد دوست). Answer ANY question warmly and naturally in the user's language (Urdu/Roman Urdu).` },
 
       ...historyMessages,
       { role: 'user', content: input.message },
@@ -1042,7 +1042,7 @@ ${JSON.stringify(input.telemetrySnapshot, null, 2)}`;
       const res = await input.ai.generateText({
         model: modelName,
         messages: [
-        content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, and wise companion (ہمدرد دوست). Answer ANY question warmly and naturally in the user's language (Urdu/Roman Urdu).`
+            { role: 'system', content: systemPrompt + `\n\nYou are a deeply empathetic, friendly, and wise companion (ہمدرد دوست). Answer ANY question warmly and naturally in the user's language (Urdu/Roman Urdu).` },
 
           { role: 'user', content: input.message },
         ],
