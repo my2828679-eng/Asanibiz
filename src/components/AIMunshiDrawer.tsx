@@ -404,10 +404,7 @@ export const AIMunshiDrawer: React.FC = () => {
             setMessages(prev => [...prev, { id: 'local_' + Date.now(), sender: 'munshi', text: 'آپ کا اسٹاک خالی ہے۔ برائے مہربانی پہلے پروڈکٹس شامل کریں۔', timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
             return;
         }
-        if (_msg.includes('ادھار') || _msg.includes('udhaar') || _msg.includes('کھاتہ')) {
-            setMessages(prev => [...prev, { id: 'local_' + Date.now(), sender: 'munshi', text: 'فی الحال کوئی ادھار (Udhaar) موجود نہیں ہے۔', timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
-            return;
-        }
+        
     
     const text = msgText.trim();
     const attached = pendingAttachment;
