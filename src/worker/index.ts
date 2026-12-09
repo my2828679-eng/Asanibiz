@@ -3193,7 +3193,7 @@ async function handleApiRequest(
 }
 
 async function runDailyBusinessBackups(env: WorkerEnv): Promise<void> {
-  if (!env.DB || !env.DOCUMENTS_BUCKET) return;
+  if (!env.DB) return;
   const runtime = createCloudflareRuntimeContext(env);
   const businesses = await runtime.db.queryAll<{ id: string }>('SELECT id FROM businesses');
   const now = Date.now();
@@ -3261,7 +3261,7 @@ export default {
 
     if (url.pathname === '/health' || url.pathname.startsWith('/api/')) {
       try {
-        if (!env.DB || !env.DOCUMENTS_BUCKET) {
+        if (!env.DB) {
           if (url.pathname === '/health' || url.pathname === '/api/health') {
             return jsonResponse({
               status: 'ok',
