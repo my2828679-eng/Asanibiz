@@ -67,11 +67,22 @@ export default function AIDashboard() {
         const uRes = await fetch('/api/financial/customer-payment', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ customerId: cId, customerName: cName, amountPkr: amt, paymentMethod: 'Credit', notes: 'Added via AI Munshi' })
+          body: JSON.stringify({ 
+            customerId: cId, 
+            customerName: cName, 
+            amountPkr: amt, 
+            amount: amt, // Sent as fallback
+            paymentMethod: 'Credit', 
+            notes: 'Added via AI Munshi' 
+          })
         });
 
-        if (uRes.ok) addMessage('assistant', `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`);
-        else throw new Error('API error while saving payment.');
+        if (uRes.ok) {
+            addMessage('assistant', `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`);
+        } else {
+            const errData = await uRes.json().catch(() => ({}));
+            throw new Error(errData.error || errData.message || 'Server ne request reject kar di.');
+        }
         
         setIsLoading(false); return;
       }
