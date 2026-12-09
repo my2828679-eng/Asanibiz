@@ -10,7 +10,6 @@ export default function AIDashboard() {
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
   
-  // Voice Engine
   useEffect(() => {
     if (messages.length > 0) {
       const last = messages[messages.length - 1];
@@ -27,7 +26,6 @@ export default function AIDashboard() {
     setMessages(prev => [...prev, { id: Date.now().toString(), role, text, isReport, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }]);
   };
 
-  // PDF Generator
   const generatePDF = (text: string) => {
     const doc = new jsPDF();
     const date = new Date().toLocaleString();
@@ -50,109 +48,137 @@ export default function AIDashboard() {
     const msg = text.toLowerCase();
 
     try {
-      // 1. UDHAAR (CREDIT)
-      const udhaarMatch = text.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
-      if (udhaarMatch || (msg.includes('ادھار') && msg.includes('ko'))) {
-        let cName = udhaarMatch ? udhaarMatch[1].replace(/ko|کو/g, '').trim() : 'Customer';
-        let amt = udhaarMatch ? parseInt(udhaarMatch[2]) : 0;
-        if(amt === 0) throw new Error("Amount nahi mili");
-        
-        addMessage('assistant', `جناب، ${cName} کا ${amt} روپے ادھار محفوظ کر رہا ہوں...`);
-        const cRes = await fetch('/api/customers'); const cData = await cRes.json();
-        let customer = (Array.isArray(cData)?cData:cData.customers||[]).find((c:any) => (c.name||'').toLowerCase() === cName.toLowerCase());
-        
-        if (!customer) {
-          const newC = await fetch('/api/customers', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name:cName, phone:'0000000000' }) }).then(r=>r.json());
-          customer = newC.customer || newC;
-        }
-        const cId = customer?.id || customer?.customer_id;
+      // 0. GREETINGS
+      if (msg.match(/\b(hi|hello|salam|اسلام|سلام|kaise ho|کیسے ہو|حال)\b/i)) {
+        setTimeout(() => {
+          addMessage('assistant', 'وعلیکم السلام جناب! میں بالکل ٹھیک ہوں۔ آپ بتائیں، کاروبار کی کیا مدد کرنی ہے؟ آپ مجھ سے "علی کو 500 ادھار لکھو"، "آج کی سیل دکھاؤ" یا "اسٹاک چیک کرو" پوچھ سکتے ہیں۔');
+          setIsLoading(false);
+        }, 500);
+        return;
+      }
 
-        const uRes = await fetch('/api/financial/customer-payment', {
-          method:'POST', headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({ customerId:cId, customerName:cName, amountPkr:amt, amount:amt, paymentMethod:'Credit' })
-        });
-        if (uRes.ok) addMessage('assistant', `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`);
-        else throw new Error("Udhaar API error");
+      // 1. UDHAAR QUERY (How much udhaar)
+      if (msg.includes('udhar') || msg.includes('udhaar') || msg.includes('ادھار') || msg.includes('کھاتہ') || msg.includes('khata')) {
+        // If it's just asking for total udhaar
+        if (msg.match(/(kitn|کتنا|کتنی|total|کل|batao|بتاؤ|dekho|دیکھو|report|رپورٹ)/i) || msg === 'udhaar' || msg === 'ادھار') {
+          addMessage('assistant', 'جناب، کل ادھار کا حساب لگا رہا ہوں...');
+          const cRes = await fetch('/api/customers');
+          const cData = await cRes.json();
+          const customers = Array.isArray(cData) ? cData : (cData.customers || []);
+          let totalUdhaar = 0;
+          customers.forEach((c:any) => {
+             let bal = c.currentBalance || c.current_balance_paisa / 100 || c.balance || 0;
+             if (bal > 0) totalUdhaar += Number(bal);
+          });
+          addMessage('assistant', `جناب، آپ کا **کل بقایا ادھار Rs. ${totalUdhaar.toLocaleString()}** ہے۔`);
+          setIsLoading(false); return;
+        }
+
+        // If it's an action: "Ali ko 500 udhaar likho"
+        const udhaarMatch = text.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
+        if (udhaarMatch) {
+          let cName = udhaarMatch[1].replace(/ko|کو/g, '').trim();
+          let amt = parseInt(udhaarMatch[2]);
+          addMessage('assistant', `جناب، ${cName} کا ${amt} روپے ادھار محفوظ کر رہا ہوں...`);
+          
+          const cRes = await fetch('/api/customers'); const cData = await cRes.json();
+          let customer = (Array.isArray(cData)?cData:cData.customers||[]).find((c:any) => (c.name||'').toLowerCase() === cName.toLowerCase());
+          if (!customer) {
+            const newC = await fetch('/api/customers', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name:cName, phone:'0000000000' }) }).then(r=>r.json());
+            customer = newC.customer || newC;
+          }
+          const cId = customer?.id || customer?.customer_id;
+          const uRes = await fetch('/api/financial/customer-payment', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ customerId:cId, customerName:cName, amountPkr:amt, amount:amt, paymentMethod:'Credit' }) });
+          if (uRes.ok) addMessage('assistant', `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`);
+          else throw new Error("Udhaar API error");
+          setIsLoading(false); return;
+        }
+      }
+
+      // 2. STOCK QUERY (Stok, Stock, اسٹاک)
+      if (msg.includes('stock') || msg.includes('stok') || msg.includes('اسٹاک') || msg.includes('سٹاک')) {
+        // If it's asking how much stock
+        if (msg.match(/(kitn|کتنا|کتنی|total|کل|batao|بتاؤ|dekho|دیکھو|check|چیک|report|رپورٹ)/i) || msg === 'stock' || msg === 'stok' || msg === 'اسٹاک') {
+          addMessage('assistant', 'جناب، اسٹاک چیک کر رہا ہوں...');
+          const res = await fetch('/api/products'); const data = await res.json();
+          const products = Array.isArray(data) ? data : (data.products || []);
+          if (products.length === 0) addMessage('assistant', 'جناب، آپ کے پاس ابھی کوئی پروڈکٹ موجود ہی نہیں ہے۔ برائے مہربانی پہلے پروڈکٹس شامل کریں۔');
+          else {
+            const low = products.filter((p:any) => p.stock <= (p.lowStockAlert || 5));
+            addMessage('assistant', `جناب، آپ کے پاس کل ${products.length} پروڈکٹس ہیں۔ ${low.length === 0 ? 'تمام کا اسٹاک بالکل ٹھیک ہے۔' : `ان میں سے ${low.length} کا اسٹاک کم ہو رہا ہے: ${low.map((p:any) => p.name).join(', ')}`}`);
+          }
+          setIsLoading(false); return;
+        }
+
+        // If it's an action: "10 chini add karo stock mein"
+        const addMatch = text.match(/(\d+)\s*(?:kg|pcs)?\s*([a-zA-Z\u0600-\u06FF\s]+)\s*(?:add|شامل)/i);
+        if (addMatch) {
+          let qty = parseInt(addMatch[1]); let name = addMatch[2].trim();
+          addMessage('assistant', `جناب، ${qty} ${name} اسٹاک میں شامل کر رہا ہوں...`);
+          const aRes = await fetch('/api/products', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name:name, stock:qty, purchasePricePkr:0, salePricePkr:0 }) });
+          if (aRes.ok) addMessage('assistant', `✅ کامیابی! ${name} اسٹاک میں شامل ہو گیا۔`);
+          else throw new Error("Stock API error");
+          setIsLoading(false); return;
+        }
+      }
+
+      // 3. SALE (بیچنا)
+      if (msg.includes('sale') || msg.includes('sell') || msg.includes('بیچ') || msg.includes('bech')) {
+        const saleMatch = text.match(/(\d+)\s*(?:kg|pcs|عدد)?\s*([a-zA-Z\u0600-\u06FF\s]+)\s*(?:ki|ka)?\s*(?:sale|sell|bech|بیچ)/i);
+        if (saleMatch) {
+          let qty = parseInt(saleMatch[1]); let pName = saleMatch[2].replace(/ki|ka|بیچ|sale|sell/g, '').trim();
+          addMessage('assistant', `جناب، ${qty} ${pName} کی سیل کا بل بنا رہا ہوں...`);
+          const pRes = await fetch('/api/products'); const pData = await pRes.json();
+          const prod = (Array.isArray(pData)?pData:pData.products||[]).find((p:any) => (p.name||'').toLowerCase().includes(pName.toLowerCase()));
+          if (!prod) addMessage('assistant', `⚠️ معذرت، "${pName}" نام کا کوئی پروڈکٹ اسٹاک میں نہیں ملا۔`);
+          else {
+             const price = prod.salePricePkr || prod.sale_price || prod.price || 0;
+             const sRes = await fetch('/api/sales', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ items:[{ productId: prod.id, quantity: qty, price: price }], totalAmountPkr: price * qty, paymentMethod: 'Cash' }) });
+             if (sRes.ok) addMessage('assistant', `✅ کامیابی! ${qty} ${prod.name} کی سیل ہو گئی۔ (کل رقم: Rs. ${price * qty})`);
+             else throw new Error("Sale API error");
+          }
+        } else {
+          addMessage('assistant', 'جناب، سیل کے لیے برائے مہربانی مقدار اور پروڈکٹ کا نام لکھیں۔ جیسے: "2 chini ki sale karo"۔');
+        }
         setIsLoading(false); return;
       }
 
-      // 2. EXPENSE (KHARCHA)
+      // 4. EXPENSE (خرچ)
       if (msg.includes('kharcha') || msg.includes('kharch') || msg.includes('خرچ') || msg.includes('اخراجات')) {
         const expMatch = text.match(/(\d+)/);
         const amt = expMatch ? parseInt(expMatch[1]) : 0;
-        addMessage('assistant', `جناب، ${amt} روپے کا خرچہ لکھ رہا ہوں...`);
-        const eRes = await fetch('/api/expenses', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ amountPkr:amt, amount:amt, category:'General', notes:'AI Munshi' }) });
-        if (eRes.ok) addMessage('assistant', `✅ کامیابی! ${amt} روپے کا خرچہ محفوظ ہو گیا۔`);
-        else throw new Error("Expense API error");
-        setIsLoading(false); return;
-      }
-
-      // 3. SALE
-      const saleMatch = text.match(/(\d+)\s*(?:kg|pcs|عدد)?\s*([a-zA-Z\u0600-\u06FF\s]+)\s*(?:ki|ka)?\s*(?:sale|sell|bech|بیچ)/i);
-      if (saleMatch || msg.includes('sale') || msg.includes('بیچ')) {
-        let qty = saleMatch ? parseInt(saleMatch[1]) : 1;
-        let pName = saleMatch ? saleMatch[2].replace(/ki|ka|بیچ|sale|sell/g, '').trim() : 'Unknown';
-        
-        addMessage('assistant', `جناب، ${qty} ${pName} کی سیل کا بل بنا رہا ہوں...`);
-        // Fetch product to get ID and Price
-        const pRes = await fetch('/api/products'); const pData = await pRes.json();
-        const products = Array.isArray(pData)?pData:pData.products||[];
-        const prod = products.find((p:any) => (p.name||'').toLowerCase().includes(pName.toLowerCase()));
-
-        if (!prod) {
-           addMessage('assistant', `⚠️ معذرت، "${pName}" نام کا کوئی پروڈکٹ اسٹاک میں نہیں ملا۔`);
+        if (amt > 0) {
+          addMessage('assistant', `جناب، ${amt} روپے کا خرچہ لکھ رہا ہوں...`);
+          const eRes = await fetch('/api/expenses', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ amountPkr:amt, amount:amt, category:'General', notes:'AI Munshi' }) });
+          if (eRes.ok) addMessage('assistant', `✅ کامیابی! ${amt} روپے کا خرچہ محفوظ ہو گیا۔`);
+          else throw new Error("Expense API error");
         } else {
-           const price = prod.salePricePkr || prod.sale_price || prod.price || 0;
-           const sRes = await fetch('/api/sales', {
-             method:'POST', headers:{'Content-Type':'application/json'},
-             body:JSON.stringify({ items:[{ productId: prod.id, quantity: qty, price: price }], totalAmountPkr: price * qty, paymentMethod: 'Cash' })
-           });
-           if (sRes.ok) addMessage('assistant', `✅ کامیابی! ${qty} ${prod.name} کی سیل ہو گئی۔ (کل رقم: Rs. ${price * qty})`);
-           else throw new Error("Sale API error");
+          addMessage('assistant', 'جناب، خرچہ لکھنے کے لیے رقم بتائیں۔ جیسے: "200 ka kharcha likho"۔');
         }
         setIsLoading(false); return;
       }
 
-      // 4. STOCK UPDATE (NEW PRODUCT)
-      if (msg.includes('add') || msg.includes('شامل')) {
-         const addMatch = text.match(/(\d+)\s*(?:kg|pcs)?\s*([a-zA-Z\u0600-\u06FF\s]+)\s*(?:add|شامل)/i);
-         if (addMatch) {
-            let qty = parseInt(addMatch[1]);
-            let name = addMatch[2].trim();
-            addMessage('assistant', `جناب، ${qty} ${name} اسٹاک میں شامل کر رہا ہوں...`);
-            const aRes = await fetch('/api/products', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name:name, stock:qty, purchasePricePkr:0, salePricePkr:0 }) });
-            if (aRes.ok) addMessage('assistant', `✅ کامیابی! ${name} اسٹاک میں شامل ہو گیا۔`);
-            else throw new Error("Stock API error");
-            setIsLoading(false); return;
-         }
-      }
-
-      // 5. KHATA / PDF REPORT
-      if (msg.includes('khata') || msg.includes('کھاتہ') || msg.includes('report') || msg.includes('رپورٹ') || msg.includes('hisab') || msg.includes('حساب')) {
+      // 5. REPORT / PDF
+      if (msg.includes('report') || msg.includes('رپورٹ') || msg.includes('hisab') || msg.includes('حساب') || msg.includes('aaj ka') || msg.includes('آج کا')) {
         addMessage('assistant', 'جناب، مکمل رپورٹ تیار کر رہا ہوں...');
         let totalUdhaar = 0, totalSales = 0, totalExpense = 0;
-        
         try {
           const cRes = await fetch('/api/customers'); const cData = await cRes.json();
           (Array.isArray(cData)?cData:cData.customers||[]).forEach((c:any) => { let bal = c.currentBalance || c.current_balance_paisa/100 || 0; if (bal > 0) totalUdhaar += Number(bal); });
-          
           const sRes = await fetch('/api/sales'); const sData = await sRes.json();
           (Array.isArray(sData)?sData:sData.sales||[]).forEach((s:any) => { totalSales += Number(s.totalAmountPkr || s.totalAmount || 0); });
-          
           const eRes = await fetch('/api/expenses'); const eData = await eRes.json();
           (Array.isArray(eData)?eData:eData.expenses||[]).forEach((e:any) => { totalExpense += Number(e.amountPkr || e.amount || 0); });
         } catch(e) {}
-
         const profit = totalSales - totalExpense;
         const reportText = `📊 **کاروباری رپورٹ**\n\n📅 تاریخ: ${new Date().toLocaleDateString()}\n⏰ وقت: ${new Date().toLocaleTimeString()}\n\n💸 **کل سیلز:** Rs. ${totalSales.toLocaleString()}\n📕 **کل ادھار:** Rs. ${totalUdhaar.toLocaleString()}\n🧾 **کل اخراجات:** Rs. ${totalExpense.toLocaleString()}\n💰 **خالص منافع:** Rs. ${profit.toLocaleString()}\n\n(آپ نیچے دیے گئے بٹن سے اس رپورٹ کو PDF میں محفوظ کر سکتے ہیں)`;
-        
         addMessage('assistant', reportText, true);
         setIsLoading(false); return;
       }
 
-      // Default Fallback
+      // FALLBACK (Smart)
       setTimeout(() => {
-        addMessage('assistant', `جناب، میں آپ کی بات سمجھ گیا ہوں لیکن ابھی اس کا ڈیٹا نہیں ہے۔ آپ مجھے "Ali ko 500 udhaar likho"، "2 chini ki sale karo"، "آج کی رپورٹ نکالو" جیسی کمانڈز دے سکتے ہیں۔`);
+        addMessage('assistant', `جناب، میں آپ کی بات سمجھ گیا ہوں، لیکن مجھے اس کا ڈیٹا نہیں ملا۔ آپ مجھے یہ کمانڈز دے سکتے ہیں:\n1. ادھار: "Ali ko 500 udhaar likho"\n2. سیل: "2 chini ki sale karo"\n3. اسٹاک: "10 chini add karo"\n4. رپورٹ: "آج کی رپورٹ نکالو"`);
         setIsLoading(false);
       }, 1000);
 
@@ -188,7 +214,7 @@ export default function AIDashboard() {
              <div className="h-full flex flex-col items-center justify-center text-gray-500">
                 <div className="w-20 h-20 bg-gray-800 rounded-2xl flex items-center justify-center mb-4"><Package size={40} className="text-green-500"/></div>
                 <h2 className="text-2xl font-bold text-white mb-2">Main Aapka Munshi Hoon</h2>
-                <p className="text-center max-w-md">Mujhse sari karobar ki commands dein. Udhaar, Sales, Stock, Kharcha, aur Reports.</p>
+                <p className="text-center max-w-md">Mujhse sari karobar ki commands dein.</p>
              </div>
           )}
           {messages.map((m) => (
@@ -210,7 +236,7 @@ export default function AIDashboard() {
 
         <div className="p-4 border-t border-gray-800 bg-gray-900">
           <form onSubmit={(e) => { e.preventDefault(); handleSend(input); }} className="max-w-4xl mx-auto relative flex items-center">
-            <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Kuch likhein... (e.g., 2 chini ki sale karo)" className="w-full bg-gray-800 text-white rounded-full py-4 pl-6 pr-14 focus:outline-none focus:ring-2 focus:ring-green-500 border border-gray-700" />
+            <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Kuch likhein... (e.g., Ali ko 500 udhaar likho)" className="w-full bg-gray-800 text-white rounded-full py-4 pl-6 pr-14 focus:outline-none focus:ring-2 focus:ring-green-500 border border-gray-700" />
             <button type="submit" className="absolute right-2 p-2 bg-green-600 rounded-full hover:bg-green-500 transition-colors"><Send size={20} /></button>
           </form>
         </div>
