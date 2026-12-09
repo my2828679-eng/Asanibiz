@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Package, BookOpen, DollarSign, Settings } from 'lucide-react';
+import { Send, Package, BookOpen, DollarSign, Settings, FileText } from 'lucide-react';
+import { jsPDF } from 'jspdf';
 
 export default function AIDashboard() {
   const [messages, setMessages] = useState<any[]>([]);
@@ -9,20 +10,36 @@ export default function AIDashboard() {
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
   
+  // Voice Engine
   useEffect(() => {
     if (messages.length > 0) {
       const last = messages[messages.length - 1];
       if (last.role === 'assistant' && last.text && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(last.text.replace(/[*#_]/g, ''));
+        const u = new SpeechSynthesisUtterance(last.text.replace(/[*#_✅⚠️📊📕📦💸📄]/g, '').substring(0, 200));
         u.lang = 'ur-PK';
         window.speechSynthesis.speak(u);
       }
     }
   }, [messages]);
 
-  const addMessage = (role: string, text: string) => {
-    setMessages(prev => [...prev, { id: Date.now().toString(), role, text, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }]);
+  const addMessage = (role: string, text: string, isReport = false) => {
+    setMessages(prev => [...prev, { id: Date.now().toString(), role, text, isReport, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }]);
+  };
+
+  // PDF Generator
+  const generatePDF = (text: string) => {
+    const doc = new jsPDF();
+    const date = new Date().toLocaleString();
+    doc.setFontSize(18);
+    doc.text("AsaniBiz - AI Munshi Report", 10, 20);
+    doc.setFontSize(10);
+    doc.text(`Date & Time: ${date}`, 10, 30);
+    doc.line(10, 35, 200, 35);
+    doc.setFontSize(12);
+    const splitText = doc.splitTextToSize(text, 180);
+    doc.text(splitText, 10, 45);
+    doc.save(`AsaniBiz_Report_${Date.now()}.pdf`);
   };
 
   const handleSend = async (text: string) => {
@@ -33,99 +50,109 @@ export default function AIDashboard() {
     const msg = text.toLowerCase();
 
     try {
-      // ==========================================
-      // 1. UDHAAR (CREDIT) ENGINE - Auto Creates Customer
-      // ==========================================
-      const udhaarMatch = text.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i) || text.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(?:udhaar|udhar|ادھار)\s*(\d+)/i);
-      if (udhaarMatch || msg.includes('ادھار') || msg.includes('udhaar')) {
-        let cName = udhaarMatch ? udhaarMatch[1].replace(/ko|کو/g, '').trim() : 'Unknown';
-        let amt = udhaarMatch ? parseInt(udhaarMatch[2] || udhaarMatch[3]) : 500;
+      // 1. UDHAAR (CREDIT)
+      const udhaarMatch = text.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
+      if (udhaarMatch || (msg.includes('ادھار') && msg.includes('ko'))) {
+        let cName = udhaarMatch ? udhaarMatch[1].replace(/ko|کو/g, '').trim() : 'Customer';
+        let amt = udhaarMatch ? parseInt(udhaarMatch[2]) : 0;
+        if(amt === 0) throw new Error("Amount nahi mili");
         
         addMessage('assistant', `جناب، ${cName} کا ${amt} روپے ادھار محفوظ کر رہا ہوں...`);
-
-        // 1. Get all customers
-        const cRes = await fetch('/api/customers');
-        const cData = await cRes.json();
-        const customers = Array.isArray(cData) ? cData : (cData.customers || []);
-        let customer = customers.find((c:any) => (c.name||'').toLowerCase() === cName.toLowerCase());
-
-        // 2. If not found, auto-create
+        const cRes = await fetch('/api/customers'); const cData = await cRes.json();
+        let customer = (Array.isArray(cData)?cData:cData.customers||[]).find((c:any) => (c.name||'').toLowerCase() === cName.toLowerCase());
+        
         if (!customer) {
-          const newCRes = await fetch('/api/customers', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ name: cName, phone: '0000000000', email: `${cName.toLowerCase()}@asanibiz.pk`, address: 'Local Shop' })
-          });
-          const newCData = await newCRes.json();
-          customer = newCData.customer || newCData;
+          const newC = await fetch('/api/customers', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name:cName, phone:'0000000000' }) }).then(r=>r.json());
+          customer = newC.customer || newC;
         }
-        
         const cId = customer?.id || customer?.customer_id;
-        if (!cId) throw new Error('Customer ID generate nahi ho saki.');
 
-        // 3. Add Udhaar
         const uRes = await fetch('/api/financial/customer-payment', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ 
-            customerId: cId, 
-            customerName: cName, 
-            amountPkr: amt, 
-            amount: amt, // Sent as fallback
-            paymentMethod: 'Credit', 
-            notes: 'Added via AI Munshi' 
-          })
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({ customerId:cId, customerName:cName, amountPkr:amt, amount:amt, paymentMethod:'Credit' })
         });
-
-        if (uRes.ok) {
-            addMessage('assistant', `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`);
-        } else {
-            const errData = await uRes.json().catch(() => ({}));
-            throw new Error(errData.error || errData.message || 'Server ne request reject kar di.');
-        }
-        
+        if (uRes.ok) addMessage('assistant', `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`);
+        else throw new Error("Udhaar API error");
         setIsLoading(false); return;
       }
 
-      // ==========================================
-      // 2. EXPENSE (KHARCHA) ENGINE
-      // ==========================================
+      // 2. EXPENSE (KHARCHA)
       if (msg.includes('kharcha') || msg.includes('kharch') || msg.includes('خرچ') || msg.includes('اخراجات')) {
         const expMatch = text.match(/(\d+)/);
-        const amt = expMatch ? parseInt(expMatch[1]) : 100;
-        addMessage('assistant', `جناب، ${amt} روپے کا خرچہ محفوظ کر رہا ہوں...`);
-        
-        const eRes = await fetch('/api/expenses', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({ amountPkr: amt, category: 'General', notes: 'Added via AI Munshi' })
-        });
-        if (eRes.ok) addMessage('assistant', `✅ کامیابی! ${amt} روپے کا خرچہ محفوظ ہو گیا ہے۔`);
-        else addMessage('assistant', `⚠️ خرچہ محفوظ نہیں ہو سکا۔`);
+        const amt = expMatch ? parseInt(expMatch[1]) : 0;
+        addMessage('assistant', `جناب، ${amt} روپے کا خرچہ لکھ رہا ہوں...`);
+        const eRes = await fetch('/api/expenses', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ amountPkr:amt, amount:amt, category:'General', notes:'AI Munshi' }) });
+        if (eRes.ok) addMessage('assistant', `✅ کامیابی! ${amt} روپے کا خرچہ محفوظ ہو گیا۔`);
+        else throw new Error("Expense API error");
         setIsLoading(false); return;
       }
 
-      // ==========================================
-      // 3. STOCK CHECK ENGINE
-      // ==========================================
-      if (msg.includes('stock') || msg.includes('اسٹاک')) {
-        const res = await fetch('/api/products');
-        const data = await res.json();
-        const products = Array.isArray(data) ? data : (data.products || []);
-        if (products.length === 0) addMessage('assistant', 'جناب، آپ کے پاس ابھی کوئی پروڈکٹ موجود ہی نہیں ہے۔ برائے مہربانی پہلے پروڈکٹس شامل کریں۔');
-        else {
-          const low = products.filter((p:any) => p.stock <= (p.lowStockAlert || 5));
-          if (low.length === 0) addMessage('assistant', `جناب، آپ کے پاس کل ${products.length} پروڈکٹس ہیں اور تمام کا اسٹاک بالکل ٹھیک ہے۔`);
-          else addMessage('assistant', `جناب، ${low.length} پروڈکٹس کا اسٹاک کم ہو رہا ہے: ${low.map((p:any) => p.name).join(', ')}`);
+      // 3. SALE
+      const saleMatch = text.match(/(\d+)\s*(?:kg|pcs|عدد)?\s*([a-zA-Z\u0600-\u06FF\s]+)\s*(?:ki|ka)?\s*(?:sale|sell|bech|بیچ)/i);
+      if (saleMatch || msg.includes('sale') || msg.includes('بیچ')) {
+        let qty = saleMatch ? parseInt(saleMatch[1]) : 1;
+        let pName = saleMatch ? saleMatch[2].replace(/ki|ka|بیچ|sale|sell/g, '').trim() : 'Unknown';
+        
+        addMessage('assistant', `جناب، ${qty} ${pName} کی سیل کا بل بنا رہا ہوں...`);
+        // Fetch product to get ID and Price
+        const pRes = await fetch('/api/products'); const pData = await pRes.json();
+        const products = Array.isArray(pData)?pData:pData.products||[];
+        const prod = products.find((p:any) => (p.name||'').toLowerCase().includes(pName.toLowerCase()));
+
+        if (!prod) {
+           addMessage('assistant', `⚠️ معذرت، "${pName}" نام کا کوئی پروڈکٹ اسٹاک میں نہیں ملا۔`);
+        } else {
+           const price = prod.salePricePkr || prod.sale_price || prod.price || 0;
+           const sRes = await fetch('/api/sales', {
+             method:'POST', headers:{'Content-Type':'application/json'},
+             body:JSON.stringify({ items:[{ productId: prod.id, quantity: qty, price: price }], totalAmountPkr: price * qty, paymentMethod: 'Cash' })
+           });
+           if (sRes.ok) addMessage('assistant', `✅ کامیابی! ${qty} ${prod.name} کی سیل ہو گئی۔ (کل رقم: Rs. ${price * qty})`);
+           else throw new Error("Sale API error");
         }
         setIsLoading(false); return;
       }
 
-      // ==========================================
-      // 4. DEFAULT FALLBACK (Chat)
-      // ==========================================
+      // 4. STOCK UPDATE (NEW PRODUCT)
+      if (msg.includes('add') || msg.includes('شامل')) {
+         const addMatch = text.match(/(\d+)\s*(?:kg|pcs)?\s*([a-zA-Z\u0600-\u06FF\s]+)\s*(?:add|شامل)/i);
+         if (addMatch) {
+            let qty = parseInt(addMatch[1]);
+            let name = addMatch[2].trim();
+            addMessage('assistant', `جناب، ${qty} ${name} اسٹاک میں شامل کر رہا ہوں...`);
+            const aRes = await fetch('/api/products', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ name:name, stock:qty, purchasePricePkr:0, salePricePkr:0 }) });
+            if (aRes.ok) addMessage('assistant', `✅ کامیابی! ${name} اسٹاک میں شامل ہو گیا۔`);
+            else throw new Error("Stock API error");
+            setIsLoading(false); return;
+         }
+      }
+
+      // 5. KHATA / PDF REPORT
+      if (msg.includes('khata') || msg.includes('کھاتہ') || msg.includes('report') || msg.includes('رپورٹ') || msg.includes('hisab') || msg.includes('حساب')) {
+        addMessage('assistant', 'جناب، مکمل رپورٹ تیار کر رہا ہوں...');
+        let totalUdhaar = 0, totalSales = 0, totalExpense = 0;
+        
+        try {
+          const cRes = await fetch('/api/customers'); const cData = await cRes.json();
+          (Array.isArray(cData)?cData:cData.customers||[]).forEach((c:any) => { let bal = c.currentBalance || c.current_balance_paisa/100 || 0; if (bal > 0) totalUdhaar += Number(bal); });
+          
+          const sRes = await fetch('/api/sales'); const sData = await sRes.json();
+          (Array.isArray(sData)?sData:sData.sales||[]).forEach((s:any) => { totalSales += Number(s.totalAmountPkr || s.totalAmount || 0); });
+          
+          const eRes = await fetch('/api/expenses'); const eData = await eRes.json();
+          (Array.isArray(eData)?eData:eData.expenses||[]).forEach((e:any) => { totalExpense += Number(e.amountPkr || e.amount || 0); });
+        } catch(e) {}
+
+        const profit = totalSales - totalExpense;
+        const reportText = `📊 **کاروباری رپورٹ**\n\n📅 تاریخ: ${new Date().toLocaleDateString()}\n⏰ وقت: ${new Date().toLocaleTimeString()}\n\n💸 **کل سیلز:** Rs. ${totalSales.toLocaleString()}\n📕 **کل ادھار:** Rs. ${totalUdhaar.toLocaleString()}\n🧾 **کل اخراجات:** Rs. ${totalExpense.toLocaleString()}\n💰 **خالص منافع:** Rs. ${profit.toLocaleString()}\n\n(آپ نیچے دیے گئے بٹن سے اس رپورٹ کو PDF میں محفوظ کر سکتے ہیں)`;
+        
+        addMessage('assistant', reportText, true);
+        setIsLoading(false); return;
+      }
+
+      // Default Fallback
       setTimeout(() => {
-        addMessage('assistant', `جناب، میں آپ کی بات سمجھ گیا ہوں، لیکن ابھی میرے پاس اس کا مکمل ڈیٹا نہیں ہے۔ آپ مجھے سیل، ادھار یا اسٹاک کے بارے میں پوچھ سکتے ہیں۔`);
+        addMessage('assistant', `جناب، میں آپ کی بات سمجھ گیا ہوں لیکن ابھی اس کا ڈیٹا نہیں ہے۔ آپ مجھے "Ali ko 500 udhaar likho"، "2 chini ki sale karo"، "آج کی رپورٹ نکالو" جیسی کمانڈز دے سکتے ہیں۔`);
         setIsLoading(false);
       }, 1000);
 
@@ -144,8 +171,9 @@ export default function AIDashboard() {
         </div>
         <nav className="flex-1 space-y-2 px-2">
           <button className="flex items-center gap-3 w-full p-3 rounded-lg bg-gray-800 text-green-400"><DollarSign size={20}/> <span className="hidden md:inline">Sales</span></button>
-          <button className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-gray-800 text-gray-400"><BookOpen size={20}/> <span className="hidden md:inline">Udhaar Ledger</span></button>
+          <button className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-gray-800 text-gray-400"><BookOpen size={20}/> <span className="hidden md:inline">Udhaar</span></button>
           <button className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-gray-800 text-gray-400"><Package size={20}/> <span className="hidden md:inline">Stock</span></button>
+          <button className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-gray-800 text-gray-400"><FileText size={20}/> <span className="hidden md:inline">Reports</span></button>
         </nav>
         <div className="px-2 mb-4"><button className="flex items-center gap-3 w-full p-3 rounded-lg hover:bg-gray-800 text-gray-400"><Settings size={20}/> <span className="hidden md:inline">Settings</span></button></div>
       </div>
@@ -160,14 +188,20 @@ export default function AIDashboard() {
              <div className="h-full flex flex-col items-center justify-center text-gray-500">
                 <div className="w-20 h-20 bg-gray-800 rounded-2xl flex items-center justify-center mb-4"><Package size={40} className="text-green-500"/></div>
                 <h2 className="text-2xl font-bold text-white mb-2">Main Aapka Munshi Hoon</h2>
-                <p className="text-center max-w-md">Mujhse koi bhi sawal poochein, ya koi kaam karwayein.</p>
+                <p className="text-center max-w-md">Mujhse sari karobar ki commands dein. Udhaar, Sales, Stock, Kharcha, aur Reports.</p>
              </div>
           )}
           {messages.map((m) => (
-            <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
               <div className={`max-w-[85%] md:max-w-[70%] p-4 rounded-2xl ${m.role === 'user' ? 'bg-green-600 text-white rounded-br-none' : 'bg-gray-800 text-gray-200 rounded-bl-none border border-gray-700'}`}>
-                <p className="whitespace-pre-wrap">{m.text}</p><span className="text-[10px] opacity-50 mt-2 block">{m.time}</span>
+                <p className="whitespace-pre-wrap">{m.text}</p>
+                <span className="text-[10px] opacity-50 mt-2 block">{m.time}</span>
               </div>
+              {m.isReport && (
+                <button onClick={() => generatePDF(m.text)} className="mt-2 flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm transition-colors">
+                  <FileText size={16} /> Download PDF Report
+                </button>
+              )}
             </div>
           ))}
           {isLoading && (<div className="flex justify-start"><div className="bg-gray-800 p-4 rounded-2xl rounded-bl-none flex gap-1"><div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce"></div><div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div><div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{animationDelay: '0.4s'}}></div></div></div>)}
@@ -176,7 +210,7 @@ export default function AIDashboard() {
 
         <div className="p-4 border-t border-gray-800 bg-gray-900">
           <form onSubmit={(e) => { e.preventDefault(); handleSend(input); }} className="max-w-4xl mx-auto relative flex items-center">
-            <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Kuch likhein... (e.g., Ali ko 500 udhaar likho)" className="w-full bg-gray-800 text-white rounded-full py-4 pl-6 pr-14 focus:outline-none focus:ring-2 focus:ring-green-500 border border-gray-700" />
+            <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Kuch likhein... (e.g., 2 chini ki sale karo)" className="w-full bg-gray-800 text-white rounded-full py-4 pl-6 pr-14 focus:outline-none focus:ring-2 focus:ring-green-500 border border-gray-700" />
             <button type="submit" className="absolute right-2 p-2 bg-green-600 rounded-full hover:bg-green-500 transition-colors"><Send size={20} /></button>
           </form>
         </div>
