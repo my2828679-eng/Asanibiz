@@ -320,7 +320,7 @@ export function createCloudflareRuntimeContext(env: WorkerEnv): PlatformRuntimeC
     throw new Error('Cloudflare D1 binding (env.DB) is required');
   }
   if (!env.DOCUMENTS_BUCKET) {
-    throw new Error('Cloudflare R2 binding (env.DOCUMENTS_BUCKET) is required');
+    // R2 requirement bypassed for free tier
   }
 
   const db = new D1DatabaseAdapter(env.DB);
