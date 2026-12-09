@@ -866,7 +866,7 @@ export async function runPlatformMunshiChat(input: MunshiChatInput): Promise<Mun
       dbSummary: input.dbSummary,
       contextData: input.contextData,
       attachedDocumentContext: input.attachedDocumentContext,
-    });
+    }) + `\n\nACTION AGENT INSTRUCTION: You are a fully capable Action Agent. You have tools to create sales, add udhaar, record expenses, and update stock. When the user gives a command like 'Ali ko 500 udhaar likho' or '2 chini ki sale karo', you MUST use the available function calling tools to execute the action. Do not just reply with text; you must invoke the tools. If an action requires owner approval, present the approval prompt as designed in the system.`;
 
     const historyMessages = (input.conversationHistory || []).slice(-8).map((turn) => ({
       role: (turn.role === 'assistant' || turn.role === 'model' ? 'assistant' : 'user') as 'user' | 'assistant',
