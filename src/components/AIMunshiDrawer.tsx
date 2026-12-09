@@ -396,6 +396,54 @@ export const AIMunshiDrawer: React.FC = () => {
 
         const _t = String(msgText || '').trim();
         
+        // SMART UDHAAR LOGIC (Finds or Creates Customer First)
+        const udhaarMatch = _t.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
+        if (udhaarMatch) {
+            const cName = udhaarMatch[1].trim();
+            const amt = parseInt(udhaarMatch[2]);
+            setMessages(prev => [...prev, { id: 'sys_' + Date.now(), sender: 'munshi', text: `جناب، ${cName} کا ${amt} روپے ادھار ڈیٹا بیس میں محفوظ کر رہا ہوں...`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            
+            // Step 1: Get customers and find or create
+            fetch('/api/customers')
+            .then(res => res.json())
+            .then(data => {
+                const customers = data.customers || data || [];
+                let customer = customers.find(c => (c.name || '').toLowerCase() === cName.toLowerCase());
+                if (customer) return customer;
+                return fetch('/api/customers', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: cName, phone: '' })
+                }).then(r => r.json());
+            })
+            .then(customerData => {
+                const customerId = customerData.id || (customerData.customer && customerData.customer.id);
+                if (!customerId) throw new Error('Customer ID not found');
+                
+                // Step 2: Record the payment
+                return fetch('/api/financial/customer-payment', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ customerId: customerId, customerName: cName, amountPkr: amt, paymentMethod: 'Credit', notes: 'Added via AI Munshi' })
+                });
+            })
+            .then(async res => {
+                if (res.ok) {
+                    setMessages(prev => [...prev, { id: 'res_' + Date.now(), sender: 'munshi', text: `✅ کامیابی! ${cName} کے کھاتے میں ${amt} روپے کا ادھار محفوظ ہو گیا ہے۔`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+                } else {
+                    const err = await res.json();
+                    setMessages(prev => [...prev, { id: 'err_' + Date.now(), sender: 'munshi', text: `⚠️ معذرت، ادھار محفوظ نہیں ہو سکا۔ وجہ: ${err.error || 'API Error'}`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+                }
+            })
+            .catch(e => {
+                setMessages(prev => [...prev, { id: 'err_' + Date.now(), sender: 'munshi', text: `⚠️ نیٹ ورک ایرر: ${e.message}`, timestamp: new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}), routingSource: 'local_intent_engine', tokensUsed: 0 }]);
+            });
+            return;
+        }
+    
+
+        const _t = String(msgText || '').trim();
+        
         // 1. UDHAAR LOGIC
         const udhaarMatch = _t.match(/([a-zA-Z\u0600-\u06FF\s]+)\s*ko\s*(\d+)\s*(?:ka|ki|ke)?\s*(?:udhaar|udhar|ادھار)/i);
         if (udhaarMatch) {
